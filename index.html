@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator HPP &amp; Harga Jual Produk</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Tipografi utama & angka tabular agar nominal rapi saat berubah */
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scrollbar tabel horizontal */
+    .table-wrap::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+
+    .table-wrap::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+
+    .table-wrap::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    .table-wrap::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Header atas: ikut tergulung ke atas saat scroll ke bawah, muncul kembali saat scrollTop <= 2 */
+    .top-header-collapsible {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      will-change: transform, opacity;
+    }
+
+    .top-header-collapsible.is-scrolled-away {
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Ruang aman bawah & scroll-margin agar input tetap nyaman saat keyboard HP muncul/hilang */
+    .mobile-keyboard-safe-main {
+      padding-bottom: 180px;
+    }
+
+    .master-item-card,
+    .master-item-input {
+      scroll-margin-top: 96px;
+      scroll-margin-bottom: 190px;
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .modal-pop {
+      animation: modalPop 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+  <!-- Notifikasi Toast -->
+  <div
+    id="toast-container"
+    class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"
+    aria-live="polite"
+  ></div>
+
+  <!-- Header Atas (Tergulung ke atas saat scroll ke bawah, muncul saat scrollTop <= 2) -->
+  <header
+    id="main-top-header"
+    class="top-header-collapsible sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs"
+  >
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-start gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-xs shrink-0">
+          🧮
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-xl font-bold tracking-tight text-slate-900">
+              Kalkulator HPP &amp; Harga Jual Produk
+            </h1>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+              Master Item Seragam • 1 Produk Contoh
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Bahan baku, cup, es batu, air, sedotan, seal cup &amp; plastik dikelola seragam untuk menyusun resep/HPP produk apa pun.
+          </p>
+          <p id="storage-status" class="text-xs font-medium text-emerald-700 mt-1">
+            • Tersimpan otomatis
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button
+          id="btn-add-product"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white transition shadow-xs cursor-pointer"
+        >
+          <span>+</span>
+          <span>Tambah Produk</span>
+        </button>
+        <button
+          id="btn-copy-wa"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 transition cursor-pointer"
+        >
+          <span>📋</span>
+          <span>Salin WA</span>
+        </button>
+        <button
+          id="btn-export-csv"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 transition cursor-pointer"
+        >
+          <span>📊</span>
+          <span>Export CSV</span>
+        </button>
+        <button
+          id="btn-backup-json"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 transition cursor-pointer"
+          title="Unduh cadangan data JSON"
+        >
+          <span>💾</span>
+          <span>Backup JSON</span>
+        </button>
+        <button
+          id="btn-restore-json"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-300 transition cursor-pointer"
+          title="Pulihkan data dari file JSON"
+        >
+          <span>📂</span>
+          <span>Restore JSON</span>
+        </button>
+        <input
+          id="restore-json-input"
+          type="file"
+          accept="application/json,.json"
+          class="hidden"
+        />
+      </div>
+    </div>
+
+    <!-- Tab Navigasi -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100">
+      <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-2" aria-label="Navigasi Utama">
+        <button
+          type="button"
+          data-tab="products"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-slate-900 text-white"
+        >
+          📦 Daftar Produk & HPP
+        </button>
+        <button
+          type="button"
+          data-tab="items"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100"
+        >
+          🧪 Master Bahan & Kemasan (Seragam)
+        </button>
+        <button
+          type="button"
+          data-tab="summary"
+          class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100"
+        >
+          📄 Ringkasan WA & CSV
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="mobile-keyboard-safe-main flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Ringkasan KPI -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Produk</span>
+          <span class="text-lg">📦</span>
+        </div>
+        <div id="kpi-total-products" class="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">0 Produk</div>
+        <p id="kpi-total-sub" class="mt-1 text-xs text-slate-500">-</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Rata-Rata HPP</span>
+          <span class="text-lg">🏷️</span>
+        </div>
+        <div id="kpi-avg-hpp" class="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">Rp0</div>
+        <p id="kpi-range-hpp" class="mt-1 text-xs text-slate-500 truncate">-</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Rata-Rata Profit</span>
+          <span class="text-lg">💰</span>
+        </div>
+        <div id="kpi-avg-profit" class="mt-2 text-2xl font-extrabold text-emerald-700 tabular-nums">Rp0</div>
+        <p class="mt-1 text-xs text-slate-500">Estimasi laba kotor per unit</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Target Margin Aktif</span>
+          <span class="text-lg">🎯</span>
+        </div>
+        <div id="kpi-margin-val" class="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">100%</div>
+        <p id="kpi-margin-mode" class="mt-1 text-xs text-slate-500 truncate">-</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: DAFTAR PRODUK & SIMULASI MARGIN -->
+    <section id="panel-products" class="tab-panel space-y-5">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div id="category-filters" class="flex flex-wrap items-center gap-2"></div>
+
+          <div class="relative w-full lg:w-80">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+            <input
+              id="product-search"
+              type="text"
+              placeholder="Cari produk, kategori, atau bahan/kemasan..."
+              class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+            />
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+            <label for="margin-slider" class="text-xs sm:text-sm font-semibold text-slate-700 whitespace-nowrap">
+              Margin / Markup Global:
+            </label>
+            <div class="flex items-center gap-3 flex-1 max-w-md">
+              <input
+                id="margin-slider"
+                type="range"
+                min="0"
+                max="300"
+                step="5"
+                value="100"
+                class="w-full accent-emerald-600 cursor-pointer"
+              />
+              <div class="flex items-center gap-1 shrink-0">
+                <input
+                  id="margin-input"
+                  type="number"
+                  min="0"
+                  max="1000"
+                  step="1"
+                  value="100"
+                  class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 text-sm font-bold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <span class="text-sm font-bold text-slate-600">%</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-preset-margin="50" class="preset-margin-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition cursor-pointer">50%</button>
+              <button type="button" data-preset-margin="100" class="preset-margin-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition cursor-pointer">100%</button>
+              <button type="button" data-preset-margin="150" class="preset-margin-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition cursor-pointer">150%</button>
+              <button type="button" data-preset-margin="200" class="preset-margin-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 transition cursor-pointer">200%</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <label class="flex items-center gap-1.5">
+              <span class="font-semibold">Metode:</span>
+              <select
+                id="margin-mode-select"
+                class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              >
+                <option value="markup">Markup HPP (HPP × (1 + %))</option>
+                <option value="gross_margin">Margin Harga Jual (HPP ÷ (1 - %))</option>
+              </select>
+            </label>
+
+            <label class="flex items-center gap-1.5">
+              <span class="font-semibold">Bulatkan:</span>
+              <select
+                id="rounding-step-select"
+                class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              >
+                <option value="1000" selected>Rp1.000</option>
+                <option value="500">Rp500</option>
+                <option value="100">Rp100</option>
+                <option value="1">Tanpa bulat</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Produk (Desktop & Tablet) -->
+      <div class="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="table-wrap overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+                <th class="py-3.5 px-4 font-semibold">Produk</th>
+                <th class="py-3.5 px-4 font-semibold">Rincian Bahan & Kemasan</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Biaya Bahan</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Biaya Kemasan</th>
+                <th class="py-3.5 px-4 font-semibold text-right bg-slate-800">Total HPP</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Harga Jual</th>
+                <th class="py-3.5 px-4 font-semibold text-right">Profit</th>
+                <th class="py-3.5 px-4 font-semibold text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="products-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Kartu Produk (Mobile) -->
+      <div id="products-cards-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4 md:hidden"></div>
+    </section>
+
+    <!-- TAB 2: MASTER BAHAN & KEMASAN SERAGAM (TERMASUK ES BATU, AIR, SEDOTAN, SEAL CUP & PLASTIK) -->
+    <section id="panel-items" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Master Bahan Baku &amp; Kemasan (Seragam)</h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Semua item—termasuk <strong>Es Batu, Air, Sedotan, Seal Cup, Plastik, Cup &amp; Bahan Baku</strong>—dikelola seragam. Edit nama, harga paket, jumlah isi/takaran, satuan/kategori, tambah item baru, atau hapus item, lalu pilih bebas di resep produk apa pun.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <input
+              id="item-search"
+              type="text"
+              placeholder="Cari nama, jenis, atau satuan..."
+              class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <button
+              id="btn-add-master-item"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+            >
+              <span>+</span>
+              <span>Tambah Item Baru</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Banner Konversi Otomatis Massa (kg <-> g) & Volume (L <-> ml) -->
+        <div class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="font-bold">Konversi Satuan Otomatis:</span>
+            Massa <span class="font-semibold">1 kg = 1.000 g</span> (basis <code class="px-1 py-0.5 bg-white rounded border border-emerald-200">g</code>) dan
+            Volume <span class="font-semibold">1 L = 1.000 ml</span> (basis <code class="px-1 py-0.5 bg-white rounded border border-emerald-200">ml</code>). Satuan lain seperti <code class="px-1 py-0.5 bg-white rounded border border-emerald-200">pcs</code> atau <code class="px-1 py-0.5 bg-white rounded border border-emerald-200">cup</code> dihitung langsung per satuannya.
+          </div>
+          <span class="text-[11px] font-semibold text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0 self-start sm:self-auto">
+            kg ↔ g &amp; L ↔ ml Otomatis
+          </span>
+        </div>
+
+        <!-- Filter Jenis Item Seragam -->
+        <div id="item-type-filters" class="flex flex-wrap items-center gap-2"></div>
+
+        <!-- Grid Kartu Master Item Seragam -->
+        <div id="master-items-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RINGKASAN WA & EXPORT CSV -->
+    <section id="panel-summary" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Ringkasan WhatsApp & Export CSV</h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Salin ringkasan rapi ke WhatsApp atau unduh seluruh daftar produk beserta HPP dan harga jual ke file CSV.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="btn-copy-wa-tab"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+            >
+              <span>📋</span>
+              <span>Salin Ringkasan WA</span>
+            </button>
+            <button
+              id="btn-export-csv-tab"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+            >
+              <span>📊</span>
+              <span>Download CSV</span>
+            </button>
+            <button
+              id="btn-backup-json-tab"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition cursor-pointer"
+            >
+              <span>💾</span>
+              <span>Backup JSON</span>
+            </button>
+            <button
+              id="btn-restore-json-tab"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition cursor-pointer"
+            >
+              <span>📂</span>
+              <span>Restore JSON</span>
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="wa-summary-textarea"
+          rows="18"
+          readonly
+          class="w-full p-4 rounded-2xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-mono text-slate-800 leading-relaxed focus:outline-none"
+        ></textarea>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Tambah / Edit Produk -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="modal-pop bg-white rounded-2xl max-w-2xl w-full border border-slate-200 shadow-xl overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 id="product-modal-title" class="text-base sm:text-lg font-bold">Tambah Produk Baru</h3>
+        <button id="close-product-modal" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <form id="product-form" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto text-sm">
+        <input type="hidden" id="edit-product-id" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="prod-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Produk *</label>
+            <input
+              id="prod-name"
+              type="text"
+              required
+              placeholder="Contoh: Es Kopi Susu Gula Aren / Roti Coklat"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+          <div>
+            <label for="prod-category" class="block text-xs font-semibold text-slate-700 mb-1">Kategori Produk</label>
+            <input
+              id="prod-category"
+              type="text"
+              list="category-suggestions"
+              value="MENU BIASA"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <datalist id="category-suggestions">
+              <option value="MENU SPESIAL"></option>
+              <option value="MENU BIASA"></option>
+              <option value="SNACK & ROTI"></option>
+              <option value="RETAIL & KERAJINAN"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <label for="prod-note" class="block text-xs font-semibold text-slate-700 mb-1">Catatan Penyajian / Takaran (Opsional)</label>
+          <input
+            id="prod-note"
+            type="text"
+            placeholder="Contoh: Es batu full, air panas 30ml"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        <!-- Daftar Komposisi Bahan & Kemasan (Pilih item apa pun dari Master Seragam) -->
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-600 block">Komposisi Bahan &amp; Kemasan</span>
+              <span class="text-[11px] text-slate-400">Pilih item dari master, isi jumlah &amp; satuan pemakaian (otomatis konversi 1 kg = 1.000 g dan 1 L = 1.000 ml).</span>
+            </div>
+            <button
+              id="btn-add-comp-row"
+              type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer shrink-0"
+            >
+              + Tambah Baris Item
+            </button>
+          </div>
+          <div id="comp-rows-container" class="space-y-2"></div>
+        </div>
+
+        <!-- Preview Live HPP di Modal -->
+        <div id="modal-live-preview" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-600 font-medium">Estimasi Total HPP Produk:</span>
+          <span id="modal-preview-hpp" class="text-base font-extrabold text-emerald-700 tabular-nums">Rp0</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button
+            id="cancel-product-modal"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+          >
+            Simpan Produk
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Item Baru ke Master Seragam -->
+  <div id="master-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="modal-pop bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-xl overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-base font-bold">Tambah Item Baru ke Master</h3>
+        <button id="close-master-item-modal" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer">
+          ✕
+        </button>
+      </div>
+      <form id="master-item-form" class="p-5 space-y-3 text-sm">
+        <div>
+          <label for="new-item-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Item *</label>
+          <input
+            id="new-item-name"
+            type="text"
+            required
+            placeholder="Contoh: Es Batu Kristal / Air Galon / Sedotan / Box"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="new-item-unit" class="block text-xs font-semibold text-slate-700 mb-1">Satuan Kemasan</label>
+            <select
+              id="new-item-unit"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="g">g (gram)</option>
+              <option value="kg">kg (kilogram = 1.000 g)</option>
+              <option value="ml">ml (mililiter)</option>
+              <option value="L">L (liter = 1.000 ml)</option>
+              <option value="pcs">pcs</option>
+              <option value="cup">cup</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="new-item-price" class="block text-xs font-semibold text-slate-700 mb-1">Harga Paket / Beli (Rp) *</label>
+            <input
+              id="new-item-price"
+              type="number"
+              min="0"
+              step="100"
+              required
+              value="50000"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+          <div>
+            <label for="new-item-qty" class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Isi Paket *</label>
+            <input
+              id="new-item-qty"
+              type="number"
+              min="0.001"
+              step="0.01"
+              required
+              value="100"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button id="cancel-master-item-modal" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+            Batal
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">
+            Tambahkan Item
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. KONFIGURASI DEFAULT (1 BAHAN CONTOH & 1 PRODUK CONTOH, TANPA RESET)
+     * =========================================================================
+     */
+    const STORAGE_KEY = 'hpp_produk_kalkulator_v3';
+    let memoryFallbackStorage = null;
+
+    const DEFAULT_STATE = {
+      marginPercent: 100,
+      marginMode: 'markup', // 'markup' | 'gross_margin'
+      roundingStep: 1000, // 1 | 100 | 500 | 1000
+      activeProductFilter: 'ALL',
+      activeItemGroupFilter: 'ALL',
+      items: {
+        bubuk_kopi: {
+          id: 'bubuk_kopi',
+          name: 'Bubuk Kopi',
+          group: 'BAHAN',
+          unit: 'g',
+          qty: 100,
+          price: 50000
+        }
+      },
+      products: [
+        {
+          id: 'produk-contoh-1',
+          name: 'Contoh Produk',
+          category: 'MENU BIASA',
+          note: 'Contoh komposisi awal — edit atau tambah produk sesuai kebutuhan Anda',
+          components: [
+            { itemId: 'bubuk_kopi', amount: 10, unit: 'g' }
+          ]
+        }
+      ]
+    };
+
+    /**
+     * =========================================================================
+     * 2. PENYIMPANAN AMAN (localStorage + FALLBACK MEMORI) & NORMALISASI DATA
+     * =========================================================================
+     */
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function normalizeUnitToken(rawUnit) {
+      const cleaned = String(rawUnit || '').trim();
+      if (!cleaned) return 'g';
+      const lower = cleaned.toLowerCase();
+      if (lower === 'kg' || lower === 'kilo' || lower === 'kilogram') return 'kg';
+      if (lower === 'g' || lower === 'gr' || lower === 'gram') return 'g';
+      if (lower === 'l' || lower === 'lt' || lower === 'liter' || lower === 'litre') return 'L';
+      if (lower === 'ml' || lower === 'milliliter' || lower === 'mililiter') return 'ml';
+      return cleaned;
+    }
+
+    function getUnitDimension(unit) {
+      const norm = normalizeUnitToken(unit).toLowerCase();
+      if (norm === 'g' || norm === 'kg') return 'mass';
+      if (norm === 'ml' || norm === 'l') return 'volume';
+      return 'other';
+    }
+
+    function getBaseUnitForDimension(dim) {
+      if (dim === 'mass') return 'g';
+      if (dim === 'volume') return 'ml';
+      return null;
+    }
+
+    function getMajorUnitForDimension(dim) {
+      if (dim === 'mass') return 'kg';
+      if (dim === 'volume') return 'L';
+      return null;
+    }
+
+    /**
+     * Mengonversi kuantitas dari `fromUnit` ke `toUnit` bila sejenis:
+     * - 1 kg = 1.000 g (1 g = 0,001 kg)
+     * - 1 L = 1.000 ml (1 ml = 0,001 L)
+     * Jika berbeda dimensi atau satuan khusus, mengembalikan nilai langsung.
+     */
+    function convertQuantity(amount, fromUnit, toUnit) {
+      const qty = Math.max(0, Number(amount) || 0);
+      const normFrom = normalizeUnitToken(fromUnit);
+      const normTo = normalizeUnitToken(toUnit);
+      const fromDim = getUnitDimension(normFrom);
+      const toDim = getUnitDimension(normTo);
+
+      if (fromDim === 'mass' && toDim === 'mass') {
+        const inGrams = normFrom === 'kg' ? qty * 1000 : qty;
+        return normTo === 'kg' ? inGrams / 1000 : inGrams;
+      }
+
+      if (fromDim === 'volume' && toDim === 'volume') {
+        const inMl = normFrom.toLowerCase() === 'l' ? qty * 1000 : qty;
+        return normTo.toLowerCase() === 'l' ? inMl / 1000 : inMl;
+      }
+
+      return qty;
+    }
+
+    function mergeSafeState(base, candidate) {
+      const merged = cloneDefault();
+      if (!candidate || typeof candidate !== 'object') return merged;
+
+      if (typeof candidate.marginPercent === 'number' && Number.isFinite(candidate.marginPercent)) {
+        merged.marginPercent = Math.max(0, candidate.marginPercent);
+      }
+      if (candidate.marginMode === 'markup' || candidate.marginMode === 'gross_margin') {
+        merged.marginMode = candidate.marginMode;
+      }
+      if ([1, 100, 500, 1000].includes(Number(candidate.roundingStep))) {
+        merged.roundingStep = Number(candidate.roundingStep);
+      }
+      if (typeof candidate.activeProductFilter === 'string' && candidate.activeProductFilter.trim()) {
+        merged.activeProductFilter = candidate.activeProductFilter.trim();
+      }
+      if (['ALL', 'BAHAN', 'KEMASAN', 'ES_AIR'].includes(candidate.activeItemGroupFilter)) {
+        merged.activeItemGroupFilter = candidate.activeItemGroupFilter;
+      }
+
+      if (candidate.items && typeof candidate.items === 'object') {
+        const cleanItems = {};
+        Object.entries(candidate.items).forEach(([key, val]) => {
+          if (val && typeof val === 'object' && typeof val.name === 'string' && val.name.trim()) {
+            const id = String(val.id || key).trim() || key;
+            const qtyNum = Number(val.qty);
+            const priceNum = Number(val.price);
+            const unitStr = normalizeUnitToken(val.unit);
+            const grp = ['BAHAN', 'KEMASAN', 'ES_AIR'].includes(val.group) ? val.group : 'BAHAN';
+            cleanItems[id] = {
+              id,
+              name: val.name.trim(),
+              group: grp,
+              unit: unitStr,
+              qty: Number.isFinite(qtyNum) && qtyNum > 0 ? qtyNum : 1,
+              price: Number.isFinite(priceNum) && priceNum >= 0 ? priceNum : 0
+            };
+          }
+        });
+        if (Object.keys(cleanItems).length > 0) {
+          merged.items = cleanItems;
+        }
+      }
+
+      const validItemIds = Object.keys(merged.items);
+      const fallbackItemId = validItemIds[0];
+
+      if (Array.isArray(candidate.products) && candidate.products.length > 0) {
+        const cleanProducts = candidate.products
+          .filter((p) => p && typeof p === 'object' && typeof p.name === 'string' && p.name.trim())
+          .map((p, idx) => {
+            const rawComps = Array.isArray(p.components) ? p.components : [];
+            const cleanComps = rawComps
+              .map((c) => {
+                if (!c || typeof c !== 'object') return null;
+                const resolvedId = merged.items[c.itemId] ? c.itemId : fallbackItemId;
+                const masterObj = merged.items[resolvedId];
+                const amt = Number(c.amount);
+                return {
+                  itemId: resolvedId,
+                  amount: Number.isFinite(amt) && amt >= 0 ? amt : 0,
+                  unit: normalizeUnitToken(c.unit || (masterObj ? masterObj.unit : 'g'))
+                };
+              })
+              .filter(Boolean);
+
+            return {
+              id: String(p.id || `prod-${idx + 1}`).trim(),
+              name: p.name.trim(),
+              category: String(p.category || 'MENU BIASA').trim().toUpperCase(),
+              note: String(p.note || '').trim(),
+              components: cleanComps.length
+                ? cleanComps
+                : [{ itemId: fallbackItemId, amount: 0, unit: merged.items[fallbackItemId]?.unit || 'g' }]
+            };
+          });
+
+        if (cleanProducts.length > 0) {
+          merged.products = cleanProducts;
+        }
+      }
+
+      return merged || base;
+    }
+
+    function loadInitialState() {
+      const base = cloneDefault();
+      try {
+        if (window.localStorage) {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return mergeSafeState(base, parsed);
+          }
+        }
+      } catch (err) {
+        console.warn('localStorage tidak tersedia saat memuat, menggunakan fallback memori:', err);
+      }
+
+      if (memoryFallbackStorage) {
+        try {
+          return mergeSafeState(base, JSON.parse(memoryFallbackStorage));
+        } catch (err) {
+          return base;
+        }
+      }
+      return base;
+    }
+
+    let appState = loadInitialState();
+
+    function persistState(notify = false) {
+      const serialized = JSON.stringify(appState);
+      memoryFallbackStorage = serialized;
+      const statusEl = document.getElementById('storage-status');
+      const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(STORAGE_KEY, serialized);
+          if (statusEl) {
+            statusEl.textContent = `• Tersimpan otomatis (${nowStr})`;
+            statusEl.className = 'text-xs font-medium text-emerald-700 mt-1';
+          }
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.textContent = `• Tersimpan di sesi memori (${nowStr})`;
+          statusEl.className = 'text-xs font-medium text-amber-700 mt-1';
+        }
+      }
+
+      if (notify) {
+        showToast('Perubahan tersimpan.', 'success');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 3. FORMATTER & MESIN PERHITUNGAN HPP + KONVERSI kg/g & L/ml
+     * =========================================================================
+     */
+    function formatRupiah(amount) {
+      const num = Number(amount);
+      if (!Number.isFinite(num)) return 'Rp0';
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(Math.round(num));
+    }
+
+    function formatNumber(num, maxDecimals = 2) {
+      const n = Number(num);
+      if (!Number.isFinite(n)) return '0';
+      return new Intl.NumberFormat('id-ID', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: maxDecimals
+      }).format(n);
+    }
+
+    function roundSellingPrice(rawPrice, step) {
+      const val = Number(rawPrice);
+      if (!Number.isFinite(val) || val <= 0) return 0;
+      const s = Number(step) || 1;
+      if (s <= 1) return Math.round(val);
+      return Math.ceil(val / s) * s;
+    }
+
+    /**
+     * Menghitung informasi tarif satuan dasar & ekivalen kg/g atau L/ml pada item master.
+     */
+    function getMasterItemRateInfo(item) {
+      if (!item) {
+        return {
+          price: 0,
+          packQty: 0,
+          unit: 'g',
+          dim: 'other',
+          baseUnit: 'unit',
+          majorUnit: null,
+          costPerBase: 0,
+          costPerPackUnit: 0,
+          costPerMajor: null,
+          packInBase: 0
+        };
+      }
+
+      const price = Math.max(0, Number(item.price) || 0);
+      const packQty = Math.max(0, Number(item.qty) || 0);
+      const unit = normalizeUnitToken(item.unit);
+      const dim = getUnitDimension(unit);
+
+      if (dim === 'mass') {
+        const packInGrams = convertQuantity(packQty, unit, 'g');
+        const costPerGram = packInGrams > 0 ? price / packInGrams : 0;
+        const costPerKg = costPerGram * 1000;
+        return {
+          price,
+          packQty,
+          unit,
+          dim,
+          baseUnit: 'g',
+          majorUnit: 'kg',
+          costPerBase: costPerGram,
+          costPerPackUnit: unit === 'kg' ? costPerKg : costPerGram,
+          costPerMajor: costPerKg,
+          packInBase: packInGrams
+        };
+      }
+
+      if (dim === 'volume') {
+        const packInMl = convertQuantity(packQty, unit, 'ml');
+        const costPerMl = packInMl > 0 ? price / packInMl : 0;
+        const costPerLiter = costPerMl * 1000;
+        return {
+          price,
+          packQty,
+          unit,
+          dim,
+          baseUnit: 'ml',
+          majorUnit: 'L',
+          costPerBase: costPerMl,
+          costPerPackUnit: unit.toLowerCase() === 'l' ? costPerLiter : costPerMl,
+          costPerMajor: costPerLiter,
+          packInBase: packInMl
+        };
+      }
+
+      const costPerUnit = packQty > 0 ? price / packQty : 0;
+      return {
+        price,
+        packQty,
+        unit,
+        dim: 'other',
+        baseUnit: unit,
+        majorUnit: null,
+        costPerBase: costPerUnit,
+        costPerPackUnit: costPerUnit,
+        costPerMajor: null,
+        packInBase: packQty
+      };
+    }
+
+    function formatMasterRateBadgeText(item) {
+      const info = getMasterItemRateInfo(item);
+      if (info.dim === 'mass') {
+        return `Rp${formatNumber(info.costPerBase, 2)}/g • Rp${formatNumber(info.costPerMajor, 0)}/kg`;
+      }
+      if (info.dim === 'volume') {
+        return `Rp${formatNumber(info.costPerBase, 2)}/ml • Rp${formatNumber(info.costPerMajor, 0)}/L`;
+      }
+      return `Rp${formatNumber(info.costPerBase, 2)} / ${info.unit}`;
+    }
+
+    function formatMasterConversionSubtext(item) {
+      const info = getMasterItemRateInfo(item);
+      if (info.dim === 'mass') {
+        return `Isi setara: ${formatNumber(info.packInBase, 2)} g (${formatNumber(info.packInBase / 1000, 3)} kg)`;
+      }
+      if (info.dim === 'volume') {
+        return `Isi setara: ${formatNumber(info.packInBase, 2)} ml (${formatNumber(info.packInBase / 1000, 3)} L)`;
+      }
+      return `Harga per ${info.unit}: Rp${formatNumber(info.costPerBase, 2)}`;
+    }
+
+    /**
+     * Menghitung biaya satu baris komposisi resep dengan konversi otomatis:
+     * - kg <-> g (1 kg = 1.000 g)
+     * - L <-> ml (1 L = 1.000 ml)
+     * Rumus: (convertedQty / masterPackSizeInBase) * masterPrice = convertedQtyInBase * costPerBase
+     */
+    function calculateComponentLine(comp, masterItem) {
+      const amount = Math.max(0, Number(comp?.amount) || 0);
+      const rateInfo = getMasterItemRateInfo(masterItem);
+      const masterUnit = rateInfo.unit;
+      const usedUnit = normalizeUnitToken(comp?.unit || masterUnit);
+      const usedDim = getUnitDimension(usedUnit);
+
+      let convertedToMasterUnit = amount;
+      let convertedToBase = amount;
+      let isCompatible = true;
+      let conversionSummary = '';
+
+      if (rateInfo.dim === 'mass' || rateInfo.dim === 'volume') {
+        if (usedDim === rateInfo.dim) {
+          convertedToMasterUnit = convertQuantity(amount, usedUnit, masterUnit);
+          convertedToBase = convertQuantity(amount, usedUnit, rateInfo.baseUnit);
+          const oppositeUnit = usedUnit === rateInfo.baseUnit ? rateInfo.majorUnit : rateInfo.baseUnit;
+          const oppositeVal = convertQuantity(amount, usedUnit, oppositeUnit);
+
+          if (usedUnit !== masterUnit) {
+            conversionSummary = `${formatNumber(amount, 3)} ${usedUnit} = ${formatNumber(convertedToMasterUnit, 3)} ${masterUnit} (${formatNumber(convertedToBase, 2)} ${rateInfo.baseUnit})`;
+          } else {
+            conversionSummary = `${formatNumber(amount, 3)} ${usedUnit} • Setara ${formatNumber(oppositeVal, 3)} ${oppositeUnit}`;
+          }
+        } else {
+          // Satuan resep berbeda jenis (misal g vs ml atau pcs): hitung langsung sesuai satuan master
+          isCompatible = false;
+          convertedToMasterUnit = amount;
+          convertedToBase = amount;
+          conversionSummary = `Satuan beda jenis (${usedUnit} vs ${masterUnit}); dihitung langsung (${formatNumber(amount, 3)} ${masterUnit})`;
+        }
+      } else {
+        convertedToMasterUnit = amount;
+        convertedToBase = amount;
+        conversionSummary = `Pemakaian: ${formatNumber(amount, 3)} ${masterUnit}`;
+      }
+
+      const cost = rateInfo.packInBase > 0
+        ? (convertedToBase / rateInfo.packInBase) * rateInfo.price
+        : 0;
+
+      const label = `${masterItem ? masterItem.name : 'Item'} ${formatNumber(amount, 3)} ${usedUnit}`;
+
+      return {
+        itemId: comp?.itemId || '',
+        name: masterItem ? masterItem.name : 'Item',
+        group: masterItem ? masterItem.group : 'BAHAN',
+        amount,
+        unit: usedUnit,
+        masterUnit,
+        convertedToMasterUnit,
+        convertedToBase,
+        baseUnit: rateInfo.baseUnit,
+        isCompatible,
+        conversionSummary,
+        cost,
+        label
+      };
+    }
+
+    function calculateProductHpp(product) {
+      const comps = Array.isArray(product.components) ? product.components : [];
+      let ingredientCost = 0;
+      let packagingCost = 0;
+
+      const compDetails = comps.map((c) => {
+        const master = appState.items[c.itemId];
+        const line = calculateComponentLine(c, master);
+        if (line.group === 'BAHAN') {
+          ingredientCost += line.cost;
+        } else {
+          packagingCost += line.cost;
+        }
+        return line;
+      });
+
+      const totalHpp = ingredientCost + packagingCost;
+      const marginPct = Math.max(0, Number(appState.marginPercent) || 0);
+      let rawSellingPrice = totalHpp;
+
+      if (appState.marginMode === 'gross_margin') {
+        const denom = 1 - marginPct / 100;
+        rawSellingPrice = denom > 0.05 ? totalHpp / denom : totalHpp * 5;
+      } else {
+        rawSellingPrice = totalHpp * (1 + marginPct / 100);
+      }
+
+      const sellingPrice = roundSellingPrice(rawSellingPrice, appState.roundingStep);
+      const profit = sellingPrice - totalHpp;
+
+      return {
+        ...product,
+        compDetails,
+        ingredientCost,
+        packagingCost,
+        totalHpp,
+        sellingPrice,
+        profit
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 4. RENDERING UI & PENJAGAAN SCROLL / FOKUS
+     * =========================================================================
+     */
+    let latestCalculatedProducts = [];
+
+    function getFilteredProducts(list) {
+      const q = (document.getElementById('product-search')?.value || '').trim().toLowerCase();
+      return list.filter((p) => {
+        const catOk =
+          appState.activeProductFilter === 'ALL' ||
+          (p.category || '').toUpperCase() === appState.activeProductFilter;
+        if (!catOk) return false;
+        if (!q) return true;
+
+        const matchName = (p.name || '').toLowerCase().includes(q);
+        const matchCat = (p.category || '').toLowerCase().includes(q);
+        const matchNote = (p.note || '').toLowerCase().includes(q);
+        const matchComp = p.compDetails.some(
+          (c) => c.name.toLowerCase().includes(q) || c.label.toLowerCase().includes(q)
+        );
+        return matchName || matchCat || matchNote || matchComp;
+      });
+    }
+
+    function renderAll() {
+      latestCalculatedProducts = appState.products.map((p) => calculateProductHpp(p));
+      const filtered = getFilteredProducts(latestCalculatedProducts);
+
+      renderCategoryFilters();
+      renderKPIs(filtered);
+      renderProductsTable(filtered);
+      renderProductsCards(filtered);
+      renderItemGroupFilters();
+      renderMasterItemsGrid();
+      renderSummary(latestCalculatedProducts);
+    }
+
+    function renderCategoryFilters() {
+      const container = document.getElementById('category-filters');
+      if (!container) return;
+
+      const categories = Array.from(
+        new Set(appState.products.map((p) => (p.category || 'LAINNYA').toUpperCase()))
+      );
+
+      const filters = [
+        { key: 'ALL', label: `Semua (${appState.products.length})` },
+        ...categories.map((cat) => {
+          const count = appState.products.filter(
+            (p) => (p.category || 'LAINNYA').toUpperCase() === cat
+          ).length;
+          return { key: cat, label: `${cat} (${count})` };
+        })
+      ];
+
+      container.innerHTML = filters
+        .map((f) => {
+          const active = appState.activeProductFilter === f.key;
+          const cls = active
+            ? 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white shadow-xs transition cursor-pointer'
+            : 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer';
+          return `<button type="button" data-cat-filter="${escapeAttr(f.key)}" class="${cls}">${escapeHtml(f.label)}</button>`;
+        })
+        .join('');
+    }
+
+    function renderKPIs(filtered) {
+      const totalEl = document.getElementById('kpi-total-products');
+      const subEl = document.getElementById('kpi-total-sub');
+      const avgHppEl = document.getElementById('kpi-avg-hpp');
+      const rangeHppEl = document.getElementById('kpi-range-hpp');
+      const avgProfitEl = document.getElementById('kpi-avg-profit');
+      const marginValEl = document.getElementById('kpi-margin-val');
+      const marginModeEl = document.getElementById('kpi-margin-mode');
+
+      const catCount = new Set(appState.products.map((p) => (p.category || 'LAINNYA').toUpperCase())).size;
+      const itemCount = Object.keys(appState.items).length;
+
+      totalEl.textContent = `${appState.products.length} Produk`;
+      subEl.textContent = `Tampil ${filtered.length} • ${catCount} kategori • ${itemCount} item master`;
+
+      if (!filtered.length) {
+        avgHppEl.textContent = 'Rp0';
+        rangeHppEl.textContent = 'Tidak ada produk sesuai filter';
+        avgProfitEl.textContent = 'Rp0';
+      } else {
+        let sumHpp = 0;
+        let sumProfit = 0;
+        let minHpp = filtered[0].totalHpp;
+        let maxHpp = filtered[0].totalHpp;
+
+        for (const p of filtered) {
+          sumHpp += p.totalHpp;
+          sumProfit += p.profit;
+          if (p.totalHpp < minHpp) minHpp = p.totalHpp;
+          if (p.totalHpp > maxHpp) maxHpp = p.totalHpp;
+        }
+
+        avgHppEl.textContent = formatRupiah(sumHpp / filtered.length);
+        rangeHppEl.textContent = `Rentang: ${formatRupiah(minHpp)} – ${formatRupiah(maxHpp)}`;
+        avgProfitEl.textContent = `+${formatRupiah(sumProfit / filtered.length)}`;
+      }
+
+      marginValEl.textContent = `${formatNumber(appState.marginPercent, 1)}%`;
+      marginModeEl.textContent =
+        (appState.marginMode === 'gross_margin' ? 'Margin Harga Jual' : 'Markup HPP') +
+        ` • Bulat ${appState.roundingStep > 1 ? formatRupiah(appState.roundingStep) : 'Rp1'}`;
+    }
+
+    function renderProductsTable(list) {
+      const tbody = document.getElementById('products-table-body');
+      if (!tbody) return;
+
+      if (!list.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 px-4 text-center text-slate-500">
+              Tidak ada produk yang cocok dengan filter atau pencarian.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = list
+        .map((p) => {
+          const compSummary = p.compDetails.map((c) => c.label).join(', ');
+          return `
+            <tr class="hover:bg-emerald-50/40 transition">
+              <td class="py-3.5 px-4 align-top">
+                <div class="font-bold text-slate-900">${escapeHtml(p.name)}</div>
+                <span class="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                  ${escapeHtml(p.category)}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 align-top text-xs text-slate-600 max-w-sm">
+                <div class="font-medium text-slate-800">${escapeHtml(compSummary || '-')}</div>
+                ${p.note ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(p.note)}</div>` : ''}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right font-medium text-slate-700 tabular-nums whitespace-nowrap">
+                ${formatRupiah(p.ingredientCost)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right text-slate-600 tabular-nums whitespace-nowrap">
+                ${formatRupiah(p.packagingCost)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right font-extrabold text-slate-900 bg-slate-50/90 tabular-nums whitespace-nowrap">
+                ${formatRupiah(p.totalHpp)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">
+                ${formatRupiah(p.sellingPrice)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-right font-semibold tabular-nums whitespace-nowrap ${p.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                ${p.profit >= 0 ? '+' : ''}${formatRupiah(p.profit)}
+              </td>
+              <td class="py-3.5 px-4 align-top text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-edit-product="${escapeAttr(p.id)}"
+                    class="edit-prod-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    data-delete-product="${escapeAttr(p.id)}"
+                    class="del-prod-btn px-2 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer"
+                    title="Hapus produk"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function renderProductsCards(list) {
+      const container = document.getElementById('products-cards-container');
+      if (!container) return;
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-8 text-center text-slate-500 border border-slate-200">
+            Tidak ada produk yang cocok dengan filter atau pencarian.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list
+        .map((p) => {
+          const compSummary = p.compDetails.map((c) => c.label).join(' • ');
+          return `
+            <article class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-base text-slate-900">${escapeHtml(p.name)}</h3>
+                  <span class="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    ${escapeHtml(p.category)}
+                  </span>
+                </div>
+                <div class="text-right">
+                  <span class="block text-[11px] text-slate-400">Total HPP</span>
+                  <span class="text-lg font-extrabold text-slate-900 tabular-nums">${formatRupiah(p.totalHpp)}</span>
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                ${escapeHtml(compSummary || '-')}
+              </p>
+
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-50 rounded-xl p-2">
+                  <span class="text-slate-500 block">Biaya Bahan</span>
+                  <span class="font-bold text-slate-800 tabular-nums">${formatRupiah(p.ingredientCost)}</span>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-2">
+                  <span class="text-slate-500 block">Biaya Kemasan</span>
+                  <span class="font-bold text-slate-800 tabular-nums">${formatRupiah(p.packagingCost)}</span>
+                </div>
+                <div class="bg-emerald-50 rounded-xl p-2">
+                  <span class="text-emerald-700 block">Harga Jual</span>
+                  <span class="font-extrabold text-emerald-800 tabular-nums">${formatRupiah(p.sellingPrice)}</span>
+                </div>
+                <div class="bg-emerald-50/60 rounded-xl p-2">
+                  <span class="text-emerald-700 block">Profit</span>
+                  <span class="font-bold text-emerald-700 tabular-nums">${p.profit >= 0 ? '+' : ''}${formatRupiah(p.profit)}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                <button
+                  type="button"
+                  data-edit-product="${escapeAttr(p.id)}"
+                  class="edit-prod-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                >
+                  Edit Produk
+                </button>
+                <button
+                  type="button"
+                  data-delete-product="${escapeAttr(p.id)}"
+                  class="del-prod-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer"
+                >
+                  Hapus
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderItemGroupFilters() {
+      const container = document.getElementById('item-type-filters');
+      if (!container) return;
+
+      const allItems = Object.values(appState.items);
+      const groups = [
+        { key: 'ALL', label: `Semua (${allItems.length})` },
+        { key: 'BAHAN', label: `Bahan Baku (${allItems.filter((i) => i.group === 'BAHAN').length})` },
+        { key: 'KEMASAN', label: `Kemasan (${allItems.filter((i) => i.group === 'KEMASAN').length})` },
+        { key: 'ES_AIR', label: `Es Batu & Air (${allItems.filter((i) => i.group === 'ES_AIR').length})` }
+      ];
+
+      container.innerHTML = groups
+        .map((g) => {
+          const active = appState.activeItemGroupFilter === g.key;
+          const cls = active
+            ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition cursor-pointer'
+            : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer';
+          return `<button type="button" data-item-group="${escapeAttr(g.key)}" class="${cls}">${escapeHtml(g.label)}</button>`;
+        })
+        .join('');
+    }
+
+    function renderMasterItemsGrid() {
+      const grid = document.getElementById('master-items-grid');
+      if (!grid) return;
+
+      const q = (document.getElementById('item-search')?.value || '').trim().toLowerCase();
+      const filtered = Object.values(appState.items).filter((item) => {
+        const groupMatch =
+          appState.activeItemGroupFilter === 'ALL' || item.group === appState.activeItemGroupFilter;
+        if (!groupMatch) return false;
+        if (!q) return true;
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.unit.toLowerCase().includes(q) ||
+          item.group.toLowerCase().includes(q)
+        );
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="col-span-full py-10 text-center text-sm text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">
+            Tidak ada item yang sesuai dengan filter atau pencarian.
+          </div>
+        `;
+        return;
+      }
+
+      const groupMeta = {
+        BAHAN: { label: 'Bahan Baku', badge: 'bg-emerald-100 text-emerald-800', card: 'bg-slate-50 border-slate-200' },
+        KEMASAN: { label: 'Kemasan', badge: 'bg-amber-100 text-amber-800', card: 'bg-amber-50/40 border-amber-200/80' },
+        ES_AIR: { label: 'Es & Air', badge: 'bg-sky-100 text-sky-800', card: 'bg-sky-50/50 border-sky-200/80' }
+      };
+
+      const standardUnits = ['g', 'kg', 'ml', 'L', 'pcs', 'cup'];
+
+      grid.innerHTML = filtered
+        .map((item) => {
+          const meta = groupMeta[item.group] || groupMeta.BAHAN;
+          const rateBadgeText = formatMasterRateBadgeText(item);
+          const convSubtext = formatMasterConversionSubtext(item);
+          const normUnit = normalizeUnitToken(item.unit);
+
+          const unitOptions = standardUnits.includes(normUnit)
+            ? standardUnits
+            : [...standardUnits, normUnit];
+
+          const unitSelectHtml = unitOptions
+            .map((u) => {
+              const label =
+                u === 'kg'
+                  ? 'kg (1.000 g)'
+                  : u === 'g'
+                  ? 'g (gram)'
+                  : u === 'L'
+                  ? 'L (1.000 ml)'
+                  : u === 'ml'
+                  ? 'ml (mL)'
+                  : u;
+              return `<option value="${escapeAttr(u)}" ${u === normUnit ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+            })
+            .join('');
+
+          return `
+            <div data-item-card-id="${escapeAttr(item.id)}" class="master-item-card p-4 rounded-xl border ${meta.card} space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${meta.badge}">${meta.label}</span>
+                    <span data-rate-id="${escapeAttr(item.id)}" class="text-[11px] font-semibold text-emerald-800 bg-white/90 border border-emerald-200 px-2 py-0.5 rounded-lg tabular-nums">
+                      ${escapeHtml(rateBadgeText)}
+                    </span>
+                  </div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Nama Item</label>
+                  <input
+                    type="text"
+                    data-item-id="${escapeAttr(item.id)}"
+                    data-item-field="name"
+                    value="${escapeAttr(item.name)}"
+                    class="master-item-input w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-delete-item="${escapeAttr(item.id)}"
+                  class="del-item-btn w-7 h-7 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer shrink-0 mt-5"
+                  title="Hapus item dari master"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Harga (Rp)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    data-item-id="${escapeAttr(item.id)}"
+                    data-item-field="price"
+                    value="${item.price}"
+                    class="master-item-input w-full px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Isi Paket</label>
+                  <input
+                    type="number"
+                    min="0.001"
+                    step="0.1"
+                    data-item-id="${escapeAttr(item.id)}"
+                    data-item-field="qty"
+                    value="${item.qty}"
+                    class="master-item-input w-full px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-500 mb-1">Satuan</label>
+                  <select
+                    data-item-id="${escapeAttr(item.id)}"
+                    data-item-field="unit"
+                    class="master-item-input w-full px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  >
+                    ${unitSelectHtml}
+                  </select>
+                </div>
+              </div>
+
+              <div data-conv-id="${escapeAttr(item.id)}" class="text-[11px] text-slate-600 bg-white/80 border border-slate-200/80 rounded-lg px-2.5 py-1.5 tabular-nums">
+                ${escapeHtml(convSubtext)}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function updateMasterItemRateBadge(itemId) {
+      const item = appState.items[itemId];
+      if (!item) return;
+      const rateBadge = document.querySelector(`[data-rate-id="${CSS.escape(itemId)}"]`);
+      if (rateBadge) {
+        rateBadge.textContent = formatMasterRateBadgeText(item);
+      }
+      const convEl = document.querySelector(`[data-conv-id="${CSS.escape(itemId)}"]`);
+      if (convEl) {
+        convEl.textContent = formatMasterConversionSubtext(item);
+      }
+    }
+
+    function renderWithPreservedScroll(renderFn) {
+      const prevY =
+        window.scrollY ||
+        window.pageYOffset ||
+        (document.documentElement ? document.documentElement.scrollTop : 0) ||
+        0;
+      const navEl = document.querySelector('header nav');
+      const prevNavLeft = navEl ? navEl.scrollLeft : 0;
+
+      renderFn();
+
+      window.requestAnimationFrame(() => {
+        if (navEl) navEl.scrollLeft = prevNavLeft;
+        window.scrollTo({ top: prevY, left: 0, behavior: 'instant' });
+      });
+    }
+
+    function buildWhatsAppSummary(productsList) {
+      const lines = [
+        '📊 *RINGKASAN HPP & HARGA JUAL PRODUK*',
+        `• Margin/Markup: *${formatNumber(appState.marginPercent, 1)}%* (${appState.marginMode === 'gross_margin' ? 'Margin Jual' : 'Markup HPP'})`,
+        `• Pembulatan: *${appState.roundingStep > 1 ? formatRupiah(appState.roundingStep) : 'Tanpa pembulatan'}*`,
+        ''
+      ];
+
+      productsList.forEach((p, idx) => {
+        const compList = p.compDetails.map((c) => c.label).join(', ');
+        lines.push(
+          `${idx + 1}. *${p.name}* — HPP: *${formatRupiah(p.totalHpp)}* (Bahan ${formatRupiah(p.ingredientCost)} + Kemasan ${formatRupiah(p.packagingCost)}) | Jual: *${formatRupiah(p.sellingPrice)}* (Profit +${formatRupiah(p.profit)})`
+        );
+        if (compList) {
+          lines.push(`   Komposisi: ${compList}`);
+        }
+      });
+
+      return lines.join('\n');
+    }
+
+    function renderSummary(productsList) {
+      const ta = document.getElementById('wa-summary-textarea');
+      if (ta) {
+        ta.value = buildWhatsAppSummary(productsList);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. MODAL PRODUK & MASTER ITEM, SALIN WA, EXPORT CSV, JSON & TOAST
+     * =========================================================================
+     */
+    function getAvailableUsageUnitsForMaster(masterItem) {
+      if (!masterItem) return ['g', 'kg', 'ml', 'L', 'pcs', 'cup'];
+      const dim = getUnitDimension(masterItem.unit);
+      if (dim === 'mass') return ['g', 'kg'];
+      if (dim === 'volume') return ['ml', 'L'];
+      const norm = normalizeUnitToken(masterItem.unit);
+      return norm && !['g', 'kg', 'ml', 'L'].includes(norm) ? [norm] : ['pcs', 'cup'];
+    }
+
+    function populateRowUsageUnitSelect(selectEl, masterItem, preferredUnit = '') {
+      if (!selectEl) return;
+      const options = getAvailableUsageUnitsForMaster(masterItem);
+      const normalizedPref = normalizeUnitToken(preferredUnit || masterItem?.unit || options[0]);
+      const finalOptions = options.includes(normalizedPref) ? options : [normalizedPref, ...options];
+
+      selectEl.innerHTML = finalOptions
+        .map((u) => {
+          const desc =
+            u === 'kg'
+              ? 'kg (1.000 g)'
+              : u === 'g'
+              ? 'g'
+              : u === 'L'
+              ? 'L (1.000 ml)'
+              : u === 'ml'
+              ? 'ml'
+              : u;
+          return `<option value="${escapeAttr(u)}" ${u === normalizedPref ? 'selected' : ''}>${escapeHtml(desc)}</option>`;
+        })
+        .join('');
+    }
+
+    function openProductModal(productId = null) {
+      const modal = document.getElementById('product-modal');
+      const titleEl = document.getElementById('product-modal-title');
+      const editIdEl = document.getElementById('edit-product-id');
+      const nameEl = document.getElementById('prod-name');
+      const catEl = document.getElementById('prod-category');
+      const noteEl = document.getElementById('prod-note');
+      const container = document.getElementById('comp-rows-container');
+
+      container.innerHTML = '';
+      const keys = Object.keys(appState.items);
+      const fallbackId = keys[0] || '';
+
+      if (productId) {
+        const prod = appState.products.find((p) => p.id === productId);
+        if (!prod) return;
+        titleEl.textContent = 'Edit Produk';
+        editIdEl.value = prod.id;
+        nameEl.value = prod.name;
+        catEl.value = prod.category || 'MENU BIASA';
+        noteEl.value = prod.note || '';
+
+        const comps = Array.isArray(prod.components) && prod.components.length
+          ? prod.components
+          : [{ itemId: fallbackId, amount: 0, unit: appState.items[fallbackId]?.unit || 'g' }];
+        comps.forEach((c) => appendComponentRow(c.itemId, c.amount, c.unit));
+      } else {
+        titleEl.textContent = 'Tambah Produk Baru';
+        editIdEl.value = '';
+        nameEl.value = '';
+        catEl.value = 'MENU BIASA';
+        noteEl.value = '';
+        appendComponentRow(fallbackId, 1, appState.items[fallbackId]?.unit || 'g');
+      }
+
+      refreshProductModalPreview();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      nameEl.focus();
+    }
+
+    function closeProductModal() {
+      const modal = document.getElementById('product-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function appendComponentRow(selectedId = '', amount = 1, unit = '') {
+      const container = document.getElementById('comp-rows-container');
+      if (!container) return;
+
+      const list = Object.values(appState.items);
+      const chosenId = appState.items[selectedId] ? selectedId : (list[0] ? list[0].id : '');
+      const chosenMaster = appState.items[chosenId];
+
+      const optionsHtml = list
+        .map((it) => {
+          const tag = it.group === 'ES_AIR' ? '[Es/Air]' : it.group === 'KEMASAN' ? '[Kemasan]' : '[Bahan]';
+          const rateStr = formatMasterRateBadgeText(it);
+          return `<option value="${escapeAttr(it.id)}" ${it.id === chosenId ? 'selected' : ''}>${tag} ${escapeHtml(it.name)} — ${escapeHtml(rateStr)}</option>`;
+        })
+        .join('');
+
+      const row = document.createElement('div');
+      row.className = 'comp-row p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5';
+      row.innerHTML = `
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <select class="comp-item-select col-span-12 sm:col-span-6 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            ${optionsHtml}
+          </select>
+          <input
+            type="number"
+            min="0"
+            step="0.001"
+            value="${amount}"
+            placeholder="Jumlah"
+            class="comp-amt-input col-span-5 sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+          <select class="comp-unit-select col-span-5 sm:col-span-2 px-2 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"></select>
+          <button
+            type="button"
+            class="remove-comp-btn col-span-2 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+            title="Hapus baris item"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="comp-conv-info flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600 px-1 tabular-nums"></div>
+      `;
+
+      const unitSelect = row.querySelector('.comp-unit-select');
+      populateRowUsageUnitSelect(unitSelect, chosenMaster, unit);
+
+      container.appendChild(row);
+      refreshProductModalPreview();
+    }
+
+    function refreshProductModalPreview() {
+      const rows = Array.from(document.querySelectorAll('#comp-rows-container .comp-row'));
+      const components = rows.map((row) => {
+        const itemId = row.querySelector('.comp-item-select')?.value || '';
+        const amount = Math.max(0, Number(row.querySelector('.comp-amt-input')?.value) || 0);
+        const unit = row.querySelector('.comp-unit-select')?.value || appState.items[itemId]?.unit || 'g';
+        return { itemId, amount, unit, row };
+      });
+
+      components.forEach((c) => {
+        const infoEl = c.row?.querySelector('.comp-conv-info');
+        if (!infoEl) return;
+        const master = appState.items[c.itemId];
+        const line = calculateComponentLine(c, master);
+        infoEl.innerHTML = `
+          <span>${escapeHtml(line.conversionSummary)}</span>
+          <span class="font-bold text-emerald-700">Biaya baris: ${formatRupiah(line.cost)}</span>
+        `;
+      });
+
+      const sim = calculateProductHpp({ components });
+      const previewEl = document.getElementById('modal-preview-hpp');
+      if (previewEl) {
+        previewEl.textContent = `${formatRupiah(sim.totalHpp)} (Bahan ${formatRupiah(sim.ingredientCost)} + Kemasan/Es/Air ${formatRupiah(sim.packagingCost)})`;
+      }
+    }
+
+    function handleProductSubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('edit-product-id').value.trim();
+      const name = document.getElementById('prod-name').value.trim();
+      const category = (document.getElementById('prod-category').value.trim() || 'MENU BIASA').toUpperCase();
+      const note = document.getElementById('prod-note').value.trim();
+
+      if (!name) {
+        showToast('Nama produk wajib diisi.', 'error');
+        return;
+      }
+
+      const rows = Array.from(document.querySelectorAll('#comp-rows-container .comp-row'));
+      const components = rows
+        .map((row) => {
+          const itemId = row.querySelector('.comp-item-select')?.value || '';
+          const amount = Math.max(0, Number(row.querySelector('.comp-amt-input')?.value) || 0);
+          const unit = row.querySelector('.comp-unit-select')?.value || appState.items[itemId]?.unit || 'g';
+          return { itemId, amount, unit };
+        })
+        .filter((c) => c.itemId && appState.items[c.itemId]);
+
+      if (!components.length) {
+        showToast('Tambahkan minimal satu item pada komposisi produk.', 'error');
+        return;
+      }
+
+      if (editId) {
+        const idx = appState.products.findIndex((p) => p.id === editId);
+        if (idx !== -1) {
+          appState.products[idx] = {
+            ...appState.products[idx],
+            name,
+            category,
+            note,
+            components
+          };
+          showToast(`Produk "${name}" diperbarui.`, 'success');
+        }
+      } else {
+        const id = `prod-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        appState.products.unshift({
+          id,
+          name,
+          category,
+          note,
+          components
+        });
+        showToast(`Produk "${name}" ditambahkan.`, 'success');
+      }
+
+      closeProductModal();
+      persistState(false);
+      renderAll();
+    }
+
+    function openMasterItemModal() {
+      const modal = document.getElementById('master-item-modal');
+      document.getElementById('master-item-form').reset();
+      document.getElementById('new-item-group').value = 'BAHAN';
+      document.getElementById('new-item-unit').value = 'g';
+      document.getElementById('new-item-price').value = '50000';
+      document.getElementById('new-item-qty').value = '1000';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('new-item-name').focus();
+    }
+
+    function closeMasterItemModal() {
+      const modal = document.getElementById('master-item-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleMasterItemSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-item-name').value.trim();
+      const group = document.getElementById('new-item-group').value || 'BAHAN';
+      const unit = normalizeUnitToken(document.getElementById('new-item-unit').value || 'g');
+      const price = Math.max(0, Number(document.getElementById('new-item-price').value) || 0);
+      const qty = Math.max(0.001, Number(document.getElementById('new-item-qty').value) || 1);
+
+      if (!name) {
+        showToast('Nama item wajib diisi.', 'error');
+        return;
+      }
+
+      const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '') || 'item';
+      const uniqueId = `${slug}_${Date.now().toString().slice(-4)}`;
+
+      appState.items[uniqueId] = {
+        id: uniqueId,
+        name,
+        group,
+        unit,
+        qty,
+        price
+      };
+
+      closeMasterItemModal();
+      persistState(false);
+      renderAll();
+      showToast(`Item "${name}" ditambahkan ke master.`, 'success');
+    }
+
+    function copyWhatsAppSummary() {
+      const text = buildWhatsAppSummary(latestCalculatedProducts);
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (err) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+
+      if (ok) {
+        showToast('Ringkasan WhatsApp berhasil disalin.', 'success');
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showToast('Ringkasan WhatsApp berhasil disalin.', 'success'))
+          .catch(() => showToast('Silakan salin teks manual dari tab Ringkasan WA & CSV.', 'info'));
+      } else {
+        showToast('Silakan salin teks manual dari tab Ringkasan WA & CSV.', 'info');
+      }
+    }
+
+    function exportCsv() {
+      try {
+        const headers = [
+          'No',
+          'Nama Produk',
+          'Kategori',
+          'Biaya Bahan (Rp)',
+          'Biaya Kemasan/Es/Air (Rp)',
+          'Total HPP (Rp)',
+          'Harga Jual (Rp)',
+          'Profit (Rp)',
+          'Komposisi'
+        ];
+
+        const rows = latestCalculatedProducts.map((p, idx) => {
+          const compStr = p.compDetails.map((c) => c.label).join('; ');
+          return [
+            idx + 1,
+            p.name,
+            p.category,
+            Math.round(p.ingredientCost),
+            Math.round(p.packagingCost),
+            Math.round(p.totalHpp),
+            Math.round(p.sellingPrice),
+            Math.round(p.profit),
+            compStr
+          ];
+        });
+
+        const csvString = [headers, ...rows]
+          .map((row) =>
+            row
+              .map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`)
+              .join(',')
+          )
+          .join('\r\n');
+
+        const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const datePart = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `hpp-produk-${datePart}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('File CSV berhasil diunduh.', 'success');
+      } catch (err) {
+        console.error('Gagal export CSV:', err);
+        showToast('Gagal mengunduh file CSV.', 'error');
+      }
+    }
+
+    function backupJson() {
+      try {
+        const payload = {
+          app: 'kalkulator-hpp-produk',
+          version: 3,
+          exportedAt: new Date().toISOString(),
+          state: {
+            marginPercent: appState.marginPercent,
+            marginMode: appState.marginMode,
+            roundingStep: appState.roundingStep,
+            activeProductFilter: appState.activeProductFilter,
+            activeItemGroupFilter: appState.activeItemGroupFilter,
+            items: appState.items,
+            products: appState.products
+          }
+        };
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const datePart = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `backup-hpp-${datePart}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('Backup JSON berhasil diunduh.', 'success');
+      } catch (err) {
+        console.error('Gagal backup JSON:', err);
+        showToast('Gagal membuat file backup JSON.', 'error');
+      }
+    }
+
+    function triggerRestoreJson() {
+      const picker = document.getElementById('restore-json-input');
+      if (!picker) return;
+      picker.value = '';
+      picker.click();
+    }
+
+    function handleRestoreJsonFile(e) {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          const candidateState = parsed && parsed.state && typeof parsed.state === 'object'
+            ? parsed.state
+            : parsed;
+
+          if (
+            !candidateState ||
+            typeof candidateState !== 'object' ||
+            !candidateState.items ||
+            typeof candidateState.items !== 'object' ||
+            Object.keys(candidateState.items).length === 0 ||
+            !Array.isArray(candidateState.products) ||
+            candidateState.products.length === 0
+          ) {
+            showToast('Format file JSON tidak valid atau kosong.', 'error');
+            return;
+          }
+
+          appState = mergeSafeState(cloneDefault(), candidateState);
+          syncMarginControls();
+          persistState(false);
+          renderAll();
+          showToast('Data berhasil dipulihkan dari file JSON.', 'success');
+        } catch (err) {
+          console.error('Gagal parse JSON restore:', err);
+          showToast('File JSON rusak atau tidak dapat dibaca.', 'error');
+        }
+      };
+      reader.onerror = () => {
+        showToast('Gagal membaca file JSON.', 'error');
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: 'bg-emerald-700 text-white border-emerald-800',
+        error: 'bg-rose-700 text-white border-rose-800',
+        info: 'bg-slate-800 text-white border-slate-900'
+      };
+
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition duration-200 pointer-events-auto ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-1');
+        setTimeout(() => el.remove(), 220);
+      }, 2600);
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(val) {
+      return escapeHtml(val);
+    }
+
+    /**
+     * =========================================================================
+     * 6. EVENT BINDING & SCROLL HEADER VISIBILITY (scrollTop <= 2)
+     * =========================================================================
+     */
+    function syncMarginControls() {
+      const slider = document.getElementById('margin-slider');
+      const input = document.getElementById('margin-input');
+      const modeSel = document.getElementById('margin-mode-select');
+      const roundSel = document.getElementById('rounding-step-select');
+
+      if (slider) slider.value = String(Math.min(300, appState.marginPercent));
+      if (input && document.activeElement !== input) input.value = String(appState.marginPercent);
+      if (modeSel) modeSel.value = appState.marginMode;
+      if (roundSel) roundSel.value = String(appState.roundingStep);
+    }
+
+    function bindEvents() {
+      // Tab switching
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.className = active
+              ? 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer bg-slate-900 text-white'
+              : 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer text-slate-600 hover:bg-slate-100';
+          });
+          document.querySelectorAll('.tab-panel').forEach((panel) => {
+            panel.classList.toggle('hidden', panel.id !== `panel-${target}`);
+          });
+        });
+      });
+
+      // Filter kategori produk
+      document.getElementById('category-filters')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cat-filter]');
+        if (!btn) return;
+        appState.activeProductFilter = btn.dataset.catFilter;
+        persistState(false);
+        renderAll();
+      });
+
+      // Filter kelompok master item
+      document.getElementById('item-type-filters')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-item-group]');
+        if (!btn) return;
+        appState.activeItemGroupFilter = btn.dataset.itemGroup;
+        persistState(false);
+        renderItemGroupFilters();
+        renderMasterItemsGrid();
+      });
+
+      // Pencarian produk & master item
+      document.getElementById('product-search')?.addEventListener('input', () => {
+        renderAll();
+      });
+
+      document.getElementById('item-search')?.addEventListener('input', () => {
+        renderMasterItemsGrid();
+      });
+
+      // Kontrol margin & pembulatan
+      document.getElementById('margin-slider')?.addEventListener('input', (e) => {
+        appState.marginPercent = Math.max(0, Number(e.target.value) || 0);
+        const inp = document.getElementById('margin-input');
+        if (inp) inp.value = String(appState.marginPercent);
+        persistState(false);
+        renderAll();
+      });
+
+      document.getElementById('margin-input')?.addEventListener('input', (e) => {
+        appState.marginPercent = Math.max(0, Number(e.target.value) || 0);
+        const sld = document.getElementById('margin-slider');
+        if (sld) sld.value = String(Math.min(300, appState.marginPercent));
+        persistState(false);
+        renderAll();
+      });
+
+      document.querySelectorAll('.preset-margin-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.marginPercent = Math.max(0, Number(btn.dataset.presetMargin) || 0);
+          syncMarginControls();
+          persistState(false);
+          renderAll();
+        });
+      });
+
+      document.getElementById('margin-mode-select')?.addEventListener('change', (e) => {
+        appState.marginMode = e.target.value === 'gross_margin' ? 'gross_margin' : 'markup';
+        persistState(false);
+        renderAll();
+      });
+
+      document.getElementById('rounding-step-select')?.addEventListener('change', (e) => {
+        appState.roundingStep = Number(e.target.value) || 1000;
+        persistState(false);
+        renderAll();
+      });
+
+      // Edit & Hapus item di Master Bahan & Kemasan Seragam
+      // Saat mengetik (input): update state & badge harga satuan langsung tanpa merusak fokus atau scroll
+      document.getElementById('master-items-grid')?.addEventListener('input', (e) => {
+        const inp = e.target.closest('.master-item-input');
+        if (!inp) return;
+        const itemId = inp.dataset.itemId;
+        const field = inp.dataset.itemField;
+        const item = appState.items[itemId];
+        if (!item) return;
+
+        if (field === 'name') {
+          item.name = inp.value;
+        } else if (field === 'unit') {
+          item.unit = normalizeUnitToken(inp.value);
+        } else if (field === 'price') {
+          item.price = Math.max(0, Number(inp.value) || 0);
+        } else if (field === 'qty') {
+          const v = Number(inp.value);
+          item.qty = Number.isFinite(v) && v > 0 ? v : 0;
+        }
+
+        updateMasterItemRateBadge(itemId);
+        persistState(false);
+      });
+
+      // Saat selesai mengubah satu field (change): sinkronkan seluruh perhitungan produk/KPI/ringkasan dengan menjaga scroll
+      document.getElementById('master-items-grid')?.addEventListener('change', (e) => {
+        const inp = e.target.closest('.master-item-input');
+        if (!inp) return;
+        const itemId = inp.dataset.itemId;
+        const field = inp.dataset.itemField;
+        const item = appState.items[itemId];
+        if (!item) return;
+
+        if (field === 'name') {
+          item.name = inp.value.trim() || item.name;
+          inp.value = item.name;
+        } else if (field === 'unit') {
+          item.unit = normalizeUnitToken(inp.value);
+          inp.value = item.unit;
+        } else if (field === 'price') {
+          item.price = Math.max(0, Number(inp.value) || 0);
+          inp.value = String(item.price);
+        } else if (field === 'qty') {
+          const v = Number(inp.value);
+          item.qty = Number.isFinite(v) && v > 0 ? v : 1;
+          inp.value = String(item.qty);
+        }
+
+        persistState(false);
+        renderWithPreservedScroll(() => {
+          latestCalculatedProducts = appState.products.map((p) => calculateProductHpp(p));
+          const filtered = getFilteredProducts(latestCalculatedProducts);
+          renderKPIs(filtered);
+          renderProductsTable(filtered);
+          renderProductsCards(filtered);
+          renderSummary(latestCalculatedProducts);
+          updateMasterItemRateBadge(itemId);
+        });
+      });
+
+      document.getElementById('master-items-grid')?.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('.del-item-btn');
+        if (!delBtn || !delBtn.dataset.deleteItem) return;
+        const id = delBtn.dataset.deleteItem;
+        const target = appState.items[id];
+        if (!target) return;
+
+        if (Object.keys(appState.items).length <= 1) {
+          showToast('Minimal harus ada 1 item di master.', 'error');
+          return;
+        }
+
+        delete appState.items[id];
+        appState.products = appState.products.map((p) => ({
+          ...p,
+          components: (p.components || []).filter((c) => c.itemId !== id)
+        }));
+
+        persistState(false);
+        renderAll();
+        showToast(`Item "${target.name}" dihapus dari master.`, 'info');
+      });
+
+      // Edit / Hapus Produk
+      document.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.edit-prod-btn');
+        if (editBtn && editBtn.dataset.editProduct) {
+          openProductModal(editBtn.dataset.editProduct);
+          return;
+        }
+
+        const delBtn = e.target.closest('.del-prod-btn');
+        if (delBtn && delBtn.dataset.deleteProduct) {
+          const pid = delBtn.dataset.deleteProduct;
+          const found = appState.products.find((p) => p.id === pid);
+          appState.products = appState.products.filter((p) => p.id !== pid);
+          persistState(false);
+          renderAll();
+          showToast(`Produk "${found ? found.name : 'terpilih'}" dihapus.`, 'info');
+        }
+      });
+
+      // Modal Produk
+      document.getElementById('btn-add-product')?.addEventListener('click', () => openProductModal(null));
+      document.getElementById('close-product-modal')?.addEventListener('click', closeProductModal);
+      document.getElementById('cancel-product-modal')?.addEventListener('click', closeProductModal);
+      document.getElementById('product-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'product-modal') closeProductModal();
+      });
+
+      document.getElementById('btn-add-comp-row')?.addEventListener('click', () => {
+        appendComponentRow('', 1);
+      });
+
+      document.getElementById('comp-rows-container')?.addEventListener('click', (e) => {
+        const rem = e.target.closest('.remove-comp-btn');
+        if (!rem) return;
+        const rows = document.querySelectorAll('#comp-rows-container .comp-row');
+        if (rows.length <= 1) {
+          showToast('Minimal harus ada 1 baris item.', 'info');
+          return;
+        }
+        rem.closest('.comp-row')?.remove();
+        refreshProductModalPreview();
+      });
+
+      document.getElementById('comp-rows-container')?.addEventListener('input', refreshProductModalPreview);
+      document.getElementById('comp-rows-container')?.addEventListener('change', (e) => {
+        if (e.target.classList.contains('comp-item-select')) {
+          const row = e.target.closest('.comp-row');
+          const unitSelect = row?.querySelector('.comp-unit-select');
+          const masterObj = appState.items[e.target.value];
+          populateRowUsageUnitSelect(unitSelect, masterObj, masterObj?.unit || '');
+        }
+        refreshProductModalPreview();
+      });
+      document.getElementById('product-form')?.addEventListener('submit', handleProductSubmit);
+
+      // Modal Item Baru Master
+      document.getElementById('btn-add-master-item')?.addEventListener('click', openMasterItemModal);
+      document.getElementById('close-master-item-modal')?.addEventListener('click', closeMasterItemModal);
+      document.getElementById('cancel-master-item-modal')?.addEventListener('click', closeMasterItemModal);
+      document.getElementById('master-item-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'master-item-modal') closeMasterItemModal();
+      });
+      document.getElementById('master-item-form')?.addEventListener('submit', handleMasterItemSubmit);
+
+      // Salin WA, Export CSV, Backup/Restore JSON
+      document.getElementById('btn-copy-wa')?.addEventListener('click', copyWhatsAppSummary);
+      document.getElementById('btn-copy-wa-tab')?.addEventListener('click', copyWhatsAppSummary);
+      document.getElementById('btn-export-csv')?.addEventListener('click', exportCsv);
+      document.getElementById('btn-export-csv-tab')?.addEventListener('click', exportCsv);
+      document.getElementById('btn-backup-json')?.addEventListener('click', backupJson);
+      document.getElementById('btn-backup-json-tab')?.addEventListener('click', backupJson);
+      document.getElementById('btn-restore-json')?.addEventListener('click', triggerRestoreJson);
+      document.getElementById('btn-restore-json-tab')?.addEventListener('click', triggerRestoreJson);
+      document.getElementById('restore-json-input')?.addEventListener('change', handleRestoreJsonFile);
+
+      // Header atas: tergulung ke atas saat scroll ke bawah, muncul kembali ketika scrollTop <= 2
+      const topHeader = document.getElementById('main-top-header');
+      let lastScrollY = window.scrollY || window.pageYOffset || 0;
+      let scrollTicking = false;
+
+      function updateTopHeaderVisibility() {
+        const currentY = Math.max(
+          0,
+          window.scrollY ||
+            window.pageYOffset ||
+            (document.documentElement ? document.documentElement.scrollTop : 0) ||
+            0
+        );
+
+        if (!topHeader) {
+          lastScrollY = currentY;
+          scrollTicking = false;
+          return;
+        }
+
+        const isAnyModalOpen =
+          !document.getElementById('product-modal')?.classList.contains('hidden') ||
+          !document.getElementById('master-item-modal')?.classList.contains('hidden');
+
+        if (isAnyModalOpen || currentY <= 2) {
+          topHeader.classList.remove('is-scrolled-away');
+        } else if (currentY > lastScrollY + 4) {
+          topHeader.classList.add('is-scrolled-away');
+        }
+
+        lastScrollY = currentY;
+        scrollTicking = false;
+      }
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (!scrollTicking) {
+            scrollTicking = true;
+            window.requestAnimationFrame(updateTopHeaderVisibility);
+          }
+        },
+        { passive: true }
+      );
+
+      updateTopHeaderVisibility();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
+        syncMarginControls();
+        bindEvents();
+        persistState(false);
+        renderAll();
+      });
+    } else {
+      syncMarginControls();
+      bindEvents();
+      persistState(false);
+      renderAll();
+    }
+  </script>
+</body>
+</html>
+```
